@@ -1,0 +1,6 @@
+-- AlterTable
+ALTER TABLE "Player" ALTER COLUMN "personaName" DROP NOT NULL,
+ALTER COLUMN "avatarHash" DROP NOT NULL,
+ALTER COLUMN "avatarUrl" DROP NOT NULL,
+ALTER COLUMN "profileUrl" DROP NOT NULL,
+ALTER COLUMN "visibility" DROP NOT NULL;
