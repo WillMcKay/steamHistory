@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { submitPlayer, indexPlayer } from "@/lib/players";
 import { UpvoteButton } from "./upvote-button";
+import { TagChip } from "@/components/tag-chip";
 import { IconChevronLeft2Outline24, IconEyeOutline24, IconChevronUp2Outline24, IconCalendarOutline24 } from "nucleo-core-outline-24";
 
 const STEAMID64 = /^\d{17}$/;
@@ -18,6 +19,7 @@ function playerWithHistory(steamId: string) {
       nameHistory: { orderBy: { recordedAt: "desc" }, take: 50 },
       avatarHistory: { orderBy: { recordedAt: "desc" }, take: 50 },
       _count: { select: { votes: true } },
+      tags: { include: { tag: true }, orderBy: { tag: { name: "asc" } } },
     },
   });
 }
@@ -126,6 +128,18 @@ export default async function PlayerPage(props: PageProps<"/[id]">) {
                 })}
               </div>
             </div>
+            {p.tags.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {p.tags.map((pt) => (
+                  <TagChip
+                    key={pt.tag.id}
+                    name={pt.tag.name}
+                    color={pt.tag.color}
+                    href={`/?tag=${pt.tag.slug}`}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         </div>
 

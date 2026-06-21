@@ -29,16 +29,21 @@ export default async function AdminPlayers(props: {
       }
     : {};
 
-  const [players, total] = await Promise.all([
+  const [players, total, allTags] = await Promise.all([
     prisma.player.findMany({
       where,
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
-      include: { _count: { select: { votes: true } } },
+      include: {
+        _count: { select: { votes: true } },
+        tags: { include: { tag: true }, orderBy: { tag: { name: "asc" } } },
+      },
     }),
     prisma.player.count({ where }),
+    prisma.tag.findMany({ orderBy: { name: "asc" } }),
   ]);
+  const allTagNames = allTags.map((t) => t.name);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
@@ -79,6 +84,12 @@ export default async function AdminPlayers(props: {
                 <PlayerRowActions
                   steamId={p.steamId}
                   name={p.personaName ?? "Unknown"}
+                  tags={p.tags.map((pt) => ({
+                    id: pt.tag.id,
+                    name: pt.tag.name,
+                    color: pt.tag.color,
+                  }))}
+                  allTagNames={allTagNames}
                 />
               </TableCell>
             </TableRow>

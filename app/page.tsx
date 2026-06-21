@@ -2,15 +2,27 @@ import Image from "next/image";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { PlayerSearch } from "../components/search-player";
+import { TagChip } from "@/components/tag-chip";
 
 export const dynamic = "force-dynamic";
 
-export default async function Home() {
-  const players = await prisma.player.findMany({
-    where: { lastCheckedAt: { not: null } }, // only indexed players
-    orderBy: { lastCheckedAt: "desc" },
-    take: 60,
-  });
+export default async function Home(props: {
+  searchParams: Promise<{ tag?: string }>;
+}) {
+  const { tag } = await props.searchParams;
+
+  const [players, tags] = await Promise.all([
+    prisma.player.findMany({
+      where: {
+        lastCheckedAt: { not: null }, // only indexed players
+        ...(tag ? { tags: { some: { tag: { slug: tag } } } } : {}),
+      },
+      orderBy: { lastCheckedAt: "desc" },
+      take: 60,
+      include: { tags: { include: { tag: true }, orderBy: { tag: { name: "asc" } } } },
+    }),
+    prisma.tag.findMany({ orderBy: { name: "asc" } }),
+  ]);
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-black">
@@ -50,6 +62,13 @@ export default async function Home() {
                       {p.steamId}
                     </div>
                   </div>
+                  {p.tags.length > 0 && (
+                    <div className="ml-auto flex flex-wrap justify-end gap-1">
+                      {p.tags.map((pt) => (
+                        <TagChip key={pt.tag.id} name={pt.tag.name} color={pt.tag.color} />
+                      ))}
+                    </div>
+                  )}
                 </Link>
               </li>
             ))}

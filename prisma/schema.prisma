@@ -24,6 +24,7 @@ model Player {
   nameHistory   NameHistory[]
   avatarHistory AvatarHistory[]
   votes         Vote[]
+  tags          PlayerTag[]
 
   // critical for the "due" query
   @@index([nextCheckAt])
@@ -133,4 +134,23 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+model Tag {
+  id        String      @id @default(cuid())
+  name      String
+  slug      String      @unique
+  color     String      @default("zinc")
+  createdAt DateTime    @default(now())
+  players   PlayerTag[]
+}
+
+model PlayerTag {
+  steamId String
+  tagId   String
+  player  Player @relation(fields: [steamId], references: [steamId], onDelete: Cascade)
+  tag     Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([steamId, tagId])
+  @@index([tagId])
 }

@@ -22,8 +22,8 @@ export function PlayerSearch() {
   const [state, action, pending] = useActionState(lookupPlayer, initial);
 
   return (
-    <form action={action} className="flex flex-col gap-2">
-      <InputGroup className="h-10 rounded-full px-2">
+    <form action={action} className="flex w-full flex-col gap-2">
+      <InputGroup className="h-10 w-full rounded-full px-2">
         <InputGroupInput
           className="peer text-base placeholder:text-foreground/40"
           name="input"
