@@ -93,8 +93,12 @@ export async function applySummary(
 ) {
   const existing = await prisma.player.findUnique({ where: { steamId } });
 
-  const nameChanged = existing?.personaName !== summary.personaName;
-  const avatarChanged = existing?.avatarHash !== summary.avatarHash;
+  // Only record real changes: a null previous value is the first index,
+  // not a change — the current name/avatar already lives on Player.
+  const nameChanged =
+    existing?.personaName != null && existing.personaName !== summary.personaName;
+  const avatarChanged =
+    existing?.avatarHash != null && existing.avatarHash !== summary.avatarHash;
 
   await prisma.$transaction([
     prisma.player.update({
@@ -169,8 +173,11 @@ export async function refreshBatch(steamIds: string[]) {
     }
 
     const prev = existingById.get(id);
-    const nameChanged = prev?.personaName !== summary.personaName;
-    const avatarChanged = prev?.avatarHash !== summary.avatarHash;
+    // Same rule as applySummary: first observation is not a change.
+    const nameChanged =
+      prev?.personaName != null && prev.personaName !== summary.personaName;
+    const avatarChanged =
+      prev?.avatarHash != null && prev.avatarHash !== summary.avatarHash;
 
     ops.push(
       prisma.player.update({

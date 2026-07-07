@@ -4,6 +4,11 @@
 /** How many players the /players grid loads per page. */
 export const PAGE_SIZE = 20;
 
+/** Steam CDN URL for an avatar hash (history rows only store the hash). */
+export function avatarUrlFromHash(hash: string): string {
+  return `https://avatars.steamstatic.com/${hash}_full.jpg`;
+}
+
 /** Flat, serializable shape rendered by the player card + grid. */
 export type PlayerCardData = {
   steamId: string;

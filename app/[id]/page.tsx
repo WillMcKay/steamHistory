@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { submitPlayer, indexPlayer, isOnForceRefreshCooldown } from "@/lib/players";
+import { avatarUrlFromHash } from "@/lib/players-shared";
 import { UpvoteButton } from "./upvote-button";
 import { RefreshButton } from "./refresh-button";
 import { BackButton } from "@/components/back-button";
@@ -192,13 +193,16 @@ export default async function PlayerPage(props: PageProps<"/[id]">) {
             {p.avatarHistory.length === 0 ? (
               <p className="text-zinc-500">No changes recorded yet.</p>
             ) : (
-              <ul className="space-y-1">
+              <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6">
                 {p.avatarHistory.map((a) => (
-                  <li key={a.id} className="text-sm">
-                    <code>{a.avatarHash}</code>{" "}
-                    <span className="text-zinc-500">
-                      — {a.recordedAt.toLocaleString()}
-                    </span>
+                  <li key={a.id} title={a.recordedAt.toLocaleString()}>
+                    <Image
+                      src={avatarUrlFromHash(a.avatarHash)}
+                      alt={`Avatar from ${a.recordedAt.toLocaleDateString()}`}
+                      width={184}
+                      height={184}
+                      className="w-full rounded-md outline -outline-offset-1 outline-black/10 dark:outline-white/10"
+                    />
                   </li>
                 ))}
               </ul>
