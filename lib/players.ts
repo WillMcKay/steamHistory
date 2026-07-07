@@ -1,19 +1,67 @@
-// Player domain logic: submission (stub creation) and indexing (Steam fetch +
-// history). Shared by the submit action and the cron tick.
 import { prisma } from "./prisma";
 import { fetchSummary, fetchSummaries, type SteamSummary } from "./steam";
+import { PAGE_SIZE, type PlayerCardData } from "./players-shared";
+
+export { PAGE_SIZE, type PlayerCardData };
 
 export const REFRESH_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24h rolling cycle
+
+// Minimum gap between user-triggered force refreshes of a profile. Based on
+// lastCheckedAt, so a recent cron refresh also counts as "fresh enough".
+export const FORCE_REFRESH_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+
+export function isOnForceRefreshCooldown(lastCheckedAt: Date | null): boolean {
+  return (
+    lastCheckedAt != null &&
+    Date.now() - lastCheckedAt.getTime() < FORCE_REFRESH_COOLDOWN_MS
+  );
+}
+
+// Claim lease: long enough to outlive a tick, short enough that a batch
+// lost to a Steam failure is retried within minutes instead of next cycle.
+export const CLAIM_LEASE_MS = 10 * 60 * 1000;
+
+export async function getPlayers({
+  skip = 0,
+  take = PAGE_SIZE,
+  tag,
+}: {
+  skip?: number;
+  take?: number;
+  tag?: string;
+}): Promise<PlayerCardData[]> {
+  const players = await prisma.player.findMany({
+    where: {
+      lastCheckedAt: { not: null }, // only indexed players
+      ...(tag ? { tags: { some: { tag: { slug: tag } } } } : {}),
+    },
+    orderBy: [{ viewCount: "desc" }, { steamId: "asc" }],
+    skip,
+    take,
+    include: {
+      tags: { include: { tag: true }, orderBy: { tag: { name: "asc" } } },
+      _count: { select: { votes: true } },
+    },
+  });
+
+  return players.map((p) => ({
+    steamId: p.steamId,
+    personaName: p.personaName,
+    avatarUrl: p.avatarUrl,
+    viewCount: p.viewCount,
+    voteCount: p._count.votes,
+    tags: p.tags.map((pt) => ({
+      id: pt.tag.id,
+      name: pt.tag.name,
+      color: pt.tag.color,
+    })),
+  }));
+}
 
 function nextCheck(from = Date.now()): Date {
   return new Date(from + REFRESH_INTERVAL_MS);
 }
 
-/**
- * Record a submission. Upserts a stub Player keyed by steamId (dedupe), tagging
- * the submitter for audit. Re-submitting an already-tracked player is a no-op
- * beyond keeping the original submitter. Profile data is filled in by indexing.
- */
 export async function submitPlayer(steamId: string, addedByUserId: string) {
   return prisma.player.upsert({
     where: { steamId },
@@ -22,12 +70,6 @@ export async function submitPlayer(steamId: string, addedByUserId: string) {
   });
 }
 
-/**
- * First-time index: fetch the Steam summary, populate the row, and write the
- * initial name/avatar history. Safe to call on an already-indexed player (it
- * will just behave like a refresh). Returns the updated row, or null if Steam
- * returned nothing (private/nonexistent) — the row is still marked checked.
- */
 export async function indexPlayer(steamId: string) {
   const summary = await fetchSummary(steamId);
   const now = new Date();
@@ -44,11 +86,6 @@ export async function indexPlayer(steamId: string) {
   return applySummary(steamId, summary, now);
 }
 
-/**
- * Diff a fetched summary against the stored row, write history only on real
- * changes, and bump the schedule. Used by both initial indexing and the cron
- * refresh. Returns whether anything changed.
- */
 export async function applySummary(
   steamId: string,
   summary: SteamSummary,
@@ -74,33 +111,30 @@ export async function applySummary(
     }),
     ...(nameChanged
       ? [
-          prisma.nameHistory.create({
-            data: { steamId, personaName: summary.personaName, recordedAt: now },
-          }),
-        ]
+        prisma.nameHistory.create({
+          data: { steamId, personaName: summary.personaName, recordedAt: now },
+        }),
+      ]
       : []),
     ...(avatarChanged
       ? [
-          prisma.avatarHistory.create({
-            data: { steamId, avatarHash: summary.avatarHash, recordedAt: now },
-          }),
-        ]
+        prisma.avatarHistory.create({
+          data: { steamId, avatarHash: summary.avatarHash, recordedAt: now },
+        }),
+      ]
       : []),
   ]);
 
   return { player: existing, nameChanged, avatarChanged };
 }
 
-/**
- * Atomically claim up to `limit` due players: push their nextCheckAt forward in
- * the same statement so concurrent ticks skip them, and return their ids.
- * `FOR UPDATE SKIP LOCKED` makes this safe to run from overlapping cron hits.
- * Postgres is the queue — no Redis/BullMQ.
- */
 export async function claimDuePlayers(limit = 100): Promise<string[]> {
+  // Claiming only takes a short lease; the real +24h bump happens after a
+  // successful refresh, so a failed batch comes due again quickly.
+  const lease = new Date(Date.now() + CLAIM_LEASE_MS);
   const rows = await prisma.$queryRaw<{ steamId: string }[]>`
     UPDATE "Player"
-    SET "nextCheckAt" = now() + interval '24 hours'
+    SET "nextCheckAt" = ${lease}
     WHERE "steamId" IN (
       SELECT "steamId" FROM "Player"
       WHERE "nextCheckAt" <= now()
@@ -113,26 +147,77 @@ export async function claimDuePlayers(limit = 100): Promise<string[]> {
   return rows.map((r) => r.steamId);
 }
 
-/**
- * Refresh a claimed batch in one Steam request (<=100 ids). Diffs each result
- * and writes history only on real changes. Ids Steam omits (private/gone) keep
- * the nextCheckAt already bumped by claimDuePlayers.
- */
 export async function refreshBatch(steamIds: string[]) {
   const summaries = await fetchSummaries(steamIds);
+  const now = new Date();
+
+  const existing = await prisma.player.findMany({
+    where: { steamId: { in: steamIds } },
+  });
+  const existingById = new Map(existing.map((p) => [p.steamId, p]));
+
+  const ops = [];
+  const missed: string[] = [];
   const results: { steamId: string; changed: boolean; visible: boolean }[] = [];
+
   for (const id of steamIds) {
     const summary = summaries.get(id);
     if (!summary) {
+      missed.push(id);
       results.push({ steamId: id, changed: false, visible: false });
       continue;
     }
-    const { nameChanged, avatarChanged } = await applySummary(id, summary);
+
+    const prev = existingById.get(id);
+    const nameChanged = prev?.personaName !== summary.personaName;
+    const avatarChanged = prev?.avatarHash !== summary.avatarHash;
+
+    ops.push(
+      prisma.player.update({
+        where: { steamId: id },
+        data: {
+          personaName: summary.personaName,
+          avatarHash: summary.avatarHash,
+          avatarUrl: summary.avatarUrl,
+          profileUrl: summary.profileUrl,
+          visibility: summary.visibility,
+          lastCheckedAt: now,
+          nextCheckAt: nextCheck(now.getTime()),
+        },
+      }),
+    );
+    if (nameChanged) {
+      ops.push(
+        prisma.nameHistory.create({
+          data: { steamId: id, personaName: summary.personaName, recordedAt: now },
+        }),
+      );
+    }
+    if (avatarChanged) {
+      ops.push(
+        prisma.avatarHistory.create({
+          data: { steamId: id, avatarHash: summary.avatarHash, recordedAt: now },
+        }),
+      );
+    }
     results.push({
       steamId: id,
       changed: nameChanged || avatarChanged,
       visible: true,
     });
   }
+
+  if (missed.length > 0) {
+    // Steam omitted these ids (deleted/invalid accounts). Push them a full
+    // cycle out so the short claim lease doesn't re-claim them every tick.
+    ops.push(
+      prisma.player.updateMany({
+        where: { steamId: { in: missed } },
+        data: { nextCheckAt: nextCheck(now.getTime()) },
+      }),
+    );
+  }
+
+  if (ops.length > 0) await prisma.$transaction(ops);
   return results;
 }

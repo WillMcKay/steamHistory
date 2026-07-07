@@ -7,9 +7,11 @@ import { PlayerSearch } from "./search-player";
 export default function Navbar() {
 
     return (
-        <header className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur">
-            <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
-                {/* Left: logo + nav links */}
+        <header
+            className="sticky top-0 z-50 mb-4 md:mb-[42px] backdrop-blur"
+            style={{ viewTransitionName: "site-header" }}
+        >
+            <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4">
                 <div className="flex items-center gap-8">
                     <Link
                         href="/"
@@ -20,31 +22,10 @@ export default function Navbar() {
 
                     <nav className="hidden items-center gap-8 md:flex">
                         <Link
-                            href="/features"
+                            href="/players"
                             className="text-sm text-muted-foreground transition hover:text-foreground"
                         >
-                            Features
-                        </Link>
-
-                        <Link
-                            href="/pricing"
-                            className="text-sm text-muted-foreground transition hover:text-foreground"
-                        >
-                            Pricing
-                        </Link>
-
-                        <Link
-                            href="/docs"
-                            className="text-sm text-muted-foreground transition hover:text-foreground"
-                        >
-                            Docs
-                        </Link>
-
-                        <Link
-                            href="/contact"
-                            className="text-sm text-muted-foreground transition hover:text-foreground"
-                        >
-                            Contact
+                            Players
                         </Link>
                     </nav>
                 </div>
@@ -55,8 +36,6 @@ export default function Navbar() {
                     </div>
                     <UserButton />
                 </div>
-
-
             </div>
         </header>
     );

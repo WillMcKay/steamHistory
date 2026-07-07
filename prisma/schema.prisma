@@ -29,6 +29,19 @@ model Player {
   // critical for the "due" query
   @@index([nextCheckAt])
   @@index([addedByUserId])
+  // /players grid sorts by popularity
+  @@index([viewCount(sort: Desc), steamId])
+}
+
+// Audit of user-triggered force refreshes; drives the per-user rate limit.
+model RefreshLog {
+  id        String   @id @default(cuid())
+  userId    String
+  steamId   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 model Vote {
@@ -79,6 +92,7 @@ model User {
   accounts      Account[]
   submissions   Player[]  @relation("Submitter")
   votes         Vote[]
+  refreshLogs   RefreshLog[]
 
   steamId String?
 

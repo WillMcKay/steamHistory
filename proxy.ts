@@ -20,11 +20,14 @@ export function proxy(request: NextRequest) {
   const match = pathname.match(PROFILE_PATH);
   if (match) {
     const steamId = match[1];
+    // Never trust the client's copy — this header must only ever be set here,
+    // or view counts become spoofable with a raw request.
+    const headers = new Headers(request.headers);
+    headers.delete("x-fresh-view");
     const viewed =
       request.cookies.get("viewed")?.value?.split(",").filter(Boolean) ?? [];
 
     if (!viewed.includes(steamId)) {
-      const headers = new Headers(request.headers);
       headers.set("x-fresh-view", steamId);
       const response = NextResponse.next({ request: { headers } });
       response.cookies.set(
@@ -39,6 +42,8 @@ export function proxy(request: NextRequest) {
       );
       return response;
     }
+
+    return NextResponse.next({ request: { headers } });
   }
 
   return NextResponse.next();

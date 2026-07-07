@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { DiscordConnection } from "./connections";
+import { IconApplicationsOutline24 } from "nucleo-core-outline-24";
 
 export default async function SettingsPage() {
   const hdrs = await headers();
@@ -42,7 +43,8 @@ export default async function SettingsPage() {
       </div>
 
       <section className="mt-10">
-        <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-zinc-500">
+        <h2 className="flex items-center gap-1 mb-3 text-sm font-medium uppercase tracking-wide text-zinc-500">
+          <IconApplicationsOutline24 size={16} />
           Connections
         </h2>
         <div className="max-w-md">

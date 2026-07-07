@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Geist } from "next/font/google";
 import "./globals.css";
 import Navbar from "../components/navbar";
 import { Toaster } from "@/components/ui/sonner";
+import { cn } from "@/lib/utils";
+import Footer from "../components/footer";
 
-
-const fontSans = Inter({
-  subsets: ["latin"],
-  variable: "--font-sans",
-});
+const geist = Geist({ subsets: ['latin'], variable: '--font-sans' });
 
 export const metadata: Metadata = {
   title: "Create Next App",
@@ -21,11 +19,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className={`${fontSans.variable} antialiased`}>
+    <html lang="en" className={cn("font-sans", geist.variable)}>
+      <body className={`${geist.variable} antialiased flex min-h-screen flex-col`}>
         <Navbar />
-        {children}
+        <div className="flex flex-1 flex-col">{children}</div>
         <Toaster />
+        <Footer />
       </body>
     </html>
   );

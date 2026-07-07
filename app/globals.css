@@ -1,48 +1,52 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: oklch(0.97 0.001 106.424);
-  --foreground: oklch(0.216 0.006 56.043);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.216 0.006 56.043);
+  --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.216 0.006 56.043);
-  --primary: oklch(0.828 0.189 84.429);
-  --primary-foreground: oklch(0.216 0.006 56.043);
-  --secondary: oklch(0.553 0.013 58.071 / 0.075);
-  --secondary-foreground: oklch(0.216 0.006 56.043);
-  --muted: oklch(0.923 0.003 48.717);
-  --muted-foreground: oklch(0.216 0.006 56.043 / 0.7);
-  --accent: oklch(0.985 0.001 106.423);
-  --accent-foreground: oklch(0.216 0.006 56.043);
-  --destructive: oklch(0.808 0.114 19.571);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.488 0.243 264.376);
+  --primary-foreground: oklch(0.97 0.014 254.604);
+  --secondary: oklch(0.967 0.001 286.375);
+  --secondary-foreground: oklch(0.21 0.006 285.885);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.577 0.245 27.325);
-  --border: oklch(0.709 0.01 56.259 / 0.4);
-  --input: oklch(0.216 0.006 56.043 / 0.15);
-  --ring: oklch(0.828 0.189 84.429);
-  --chart-1: oklch(0.553 0.013 58.071);
-  --chart-2: oklch(0.709 0.01 56.259);
-  --chart-3: oklch(0.627 0.265 303.9);
-  --chart-4: oklch(0.852 0.199 91.936);
-  --chart-5: oklch(0.685 0.169 237.323);
-  --sidebar: oklch(0.97 0.001 106.424);
-  --sidebar-foreground: oklch(0.216 0.006 56.043);
-  --sidebar-primary: oklch(0 0 0 / 0.85);
-  --sidebar-primary-foreground: oklch(1 0 0 / 0.85);
-  --sidebar-accent: oklch(0.553 0.013 58.071 / 0.1);
-  --sidebar-accent-foreground: oklch(0.216 0.006 56.043);
-  --sidebar-border: oklch(0.216 0.006 56.043 / 0.125);
-  --sidebar-ring: oklch(0.666 0.179 58.318);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.845 0.143 164.978);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.596 0.145 163.225);
+  --chart-4: oklch(0.508 0.118 165.612);
+  --chart-5: oklch(0.432 0.095 166.913);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.546 0.245 262.881);
+  --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
   --radius: 0.625rem;
   --font-sans: 'Google Sans Flex', sans-serif;
   --font-serif: 'Lora', serif;
   --primary-light: oklch(0.879 0.169 91.605);
   --primary-dark: oklch(0.828 0.189 84.429);
   --primary-ring: oklch(0.769 0.188 70.08);
+  --background: oklab(96.18100000000001% 0.00084 -0.00681);
+  --foreground: oklch(0.145 0 0);
+  --ease-cinematic: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-enter: 600ms;
+  --duration-exit: 150ms;
 }
-
 
 @theme inline {
   --color-background: var(--background);
@@ -102,6 +106,10 @@
   --tracking-wide: calc(var(--tracking-normal) + 0.025em);
   --tracking-wider: calc(var(--tracking-normal) + 0.05em);
   --tracking-widest: calc(var(--tracking-normal) + 0.1em);
+  --font-heading: var(--font-sans);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 @layer base {
@@ -113,18 +121,29 @@
     @apply bg-background text-foreground;
     letter-spacing: var(--tracking-normal);
   }
+
+  html {
+    @apply font-sans;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
 }
 
 @keyframes upvote-pop {
   0% {
     transform: translateY(0) scale(1);
   }
+
   35% {
     transform: translateY(-4px) scale(1.35);
   }
+
   70% {
     transform: translateY(0) scale(0.92);
   }
+
   100% {
     transform: translateY(0) scale(1);
   }
@@ -134,4 +153,157 @@
   .upvote-pop {
     animation: upvote-pop 0.32s cubic-bezier(0.2, 0, 0, 1);
   }
+}
+
+/* --- Motion foundation (cinematic entrances) --- */
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Hero-scale entrance: 600ms, 120ms stagger step. */
+.rise-in {
+  animation: rise-in var(--duration-enter) var(--ease-cinematic) both;
+  animation-delay: calc(var(--stagger-index, 0) * 120ms);
+}
+
+/* List-scale entrance: shorter + tighter stagger for grids. */
+.rise-in-fast {
+  animation: rise-in 500ms var(--ease-cinematic) both;
+  animation-delay: calc(var(--stagger-index, 0) * 60ms);
+}
+
+/* Loading indicator: three pulsing dots. */
+@keyframes pulse-dot {
+  0%, 100% { opacity: 0.2; }
+  50% { opacity: 1; }
+}
+
+.pulse-dots span {
+  animation: pulse-dot 1.2s ease-in-out infinite;
+}
+.pulse-dots span:nth-child(2) { animation-delay: 0.2s; }
+.pulse-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+/* Reduced motion: keep opacity fades, drop movement/blur/stagger. */
+@media (prefers-reduced-motion: reduce) {
+  .rise-in,
+  .rise-in-fast {
+    animation: fade-in 200ms ease-out both;
+  }
+}
+
+/* --- View transitions --- */
+
+/* Shared-element avatar morph: soften interpolation with mid-flight blur. */
+::view-transition-group(.morph) {
+  animation-duration: 400ms;
+}
+::view-transition-image-pair(.morph) {
+  animation-name: via-blur;
+}
+@keyframes via-blur {
+  30% {
+    filter: blur(3px);
+  }
+}
+
+/* Suspense reveal: skeleton exits fast, content enters slower, delayed. */
+@keyframes vt-fade {
+  from {
+    filter: blur(3px);
+    opacity: 0;
+  }
+  to {
+    filter: blur(0);
+    opacity: 1;
+  }
+}
+@keyframes vt-slide-y {
+  from {
+    transform: translateY(10px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+::view-transition-old(.slide-down) {
+  animation:
+    var(--duration-exit) ease-out both vt-fade reverse,
+    var(--duration-exit) ease-out both vt-slide-y reverse;
+}
+::view-transition-new(.slide-up) {
+  animation:
+    210ms var(--ease-cinematic) var(--duration-exit) both vt-fade,
+    500ms var(--ease-cinematic) both vt-slide-y;
+}
+
+/* Anchored navbar: content moves, header does not. */
+::view-transition-group(site-header) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(site-header) {
+  display: none;
+}
+::view-transition-new(site-header) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.424 0.199 265.638);
+  --primary-foreground: oklch(0.97 0.014 254.604);
+  --secondary: oklch(0.274 0.006 286.033);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.845 0.143 164.978);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.596 0.145 163.225);
+  --chart-4: oklch(0.508 0.118 165.612);
+  --chart-5: oklch(0.432 0.095 166.913);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.623 0.214 259.815);
+  --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
 }

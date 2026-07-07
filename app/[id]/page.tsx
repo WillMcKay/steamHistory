@@ -1,3 +1,4 @@
+import { ViewTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { headers } from "next/headers";
@@ -5,10 +6,20 @@ import { after } from "next/server";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { submitPlayer, indexPlayer } from "@/lib/players";
+import { submitPlayer, indexPlayer, isOnForceRefreshCooldown } from "@/lib/players";
 import { UpvoteButton } from "./upvote-button";
+import { RefreshButton } from "./refresh-button";
+import { BackButton } from "@/components/back-button";
 import { TagChip } from "@/components/tag-chip";
-import { IconChevronLeft2Outline24, IconEyeOutline24, IconChevronUp2Outline24, IconCalendarOutline24 } from "nucleo-core-outline-24";
+import { IconEyeOutline24, IconChevronUp2Outline24, IconCalendarOutline24 } from "nucleo-core-outline-24";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 
 const STEAMID64 = /^\d{17}$/;
 
@@ -60,7 +71,6 @@ export default async function PlayerPage(props: PageProps<"/[id]">) {
 
   if (!player) notFound();
 
-  // proxy.ts flags the first visit per browser; count it once, after response.
   if (headerList.get("x-fresh-view") === id) {
     after(async () => {
       await prisma.player.update({
@@ -80,25 +90,32 @@ export default async function PlayerPage(props: PageProps<"/[id]">) {
   const p = player;
 
   return (
-    <main className="mx-auto px-6 py-12">
+    <ViewTransition enter="slide-up" default="none">
+      <main className="mx-auto px-6 py-12">
       <div className="mx-auto justify-between flex mb-6 max-w-4xl">
-        <a href="/" className="flex items-center gap-1 text-sm text-zinc-500 hover:text-zinc-700">
-          <IconChevronLeft2Outline24 size={12} />
-          Back
-        </a>
+        <BackButton />
 
-        <UpvoteButton steamId={id} voted={voted} loggedIn={!!session} />
+        <div className="flex items-center gap-2">
+          <RefreshButton
+            steamId={id}
+            loggedIn={!!session}
+            onCooldown={isOnForceRefreshCooldown(p.lastCheckedAt)}
+          />
+          <UpvoteButton steamId={id} voted={voted} loggedIn={!!session} />
+        </div>
       </div>
       <div className="mx-auto max-w-2xl">
         <div className="flex items-center gap-4">
           {p.avatarUrl && (
-            <Image
-              src={p.avatarUrl}
-              alt={p.personaName ?? id}
-              width={96}
-              height={96}
-              className="rounded-md"
-            />
+            <ViewTransition name={`avatar-${id}`} share="morph">
+              <Image
+                src={p.avatarUrl}
+                alt={p.personaName ?? id}
+                width={96}
+                height={96}
+                className="rounded-md outline -outline-offset-1 outline-black/10 dark:outline-white/10"
+              />
+            </ViewTransition>
           )}
           <div>
             <a href={p.profileUrl ?? ""} target="_blank" rel="noreferrer" className="text-2xl font-semibold">
@@ -135,7 +152,7 @@ export default async function PlayerPage(props: PageProps<"/[id]">) {
                     key={pt.tag.id}
                     name={pt.tag.name}
                     color={pt.tag.color}
-                    href={`/?tag=${pt.tag.slug}`}
+                    href={`/players?tag=${pt.tag.slug}`}
                   />
                 ))}
               </div>
@@ -145,46 +162,51 @@ export default async function PlayerPage(props: PageProps<"/[id]">) {
 
 
 
-        <section className="mt-10">
-          <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-zinc-500">
-            Name history
-          </h2>
-          {p.nameHistory.length === 0 ? (
-            <p className="text-zinc-500">No changes recorded yet.</p>
-          ) : (
-            <ul className="space-y-1">
-              {p.nameHistory.map((n) => (
-                <li key={n.id} className="text-sm">
-                  {n.personaName}{" "}
-                  <span className="text-zinc-500">
-                    — {n.recordedAt.toLocaleString()}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <Card className="mt-10">
+          <CardHeader>
+            <CardTitle>Name history</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {p.nameHistory.length === 0 ? (
+              <p className="text-zinc-500">No changes recorded yet.</p>
+            ) : (
+              <ul className="space-y-1">
+                {p.nameHistory.map((n) => (
+                  <li key={n.id} className="text-sm">
+                    {n.personaName}{" "}
+                    <span className="text-zinc-500">
+                      — {n.recordedAt.toLocaleString()}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
 
-        <section className="mt-8">
-          <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-zinc-500">
-            Avatar history
-          </h2>
-          {p.avatarHistory.length === 0 ? (
-            <p className="text-zinc-500">No changes recorded yet.</p>
-          ) : (
-            <ul className="space-y-1">
-              {p.avatarHistory.map((a) => (
-                <li key={a.id} className="text-sm">
-                  <code>{a.avatarHash}</code>{" "}
-                  <span className="text-zinc-500">
-                    — {a.recordedAt.toLocaleString()}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-    </main>
+        <Card className="mt-8">
+          <CardHeader>
+            <CardTitle>Avatar history</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {p.avatarHistory.length === 0 ? (
+              <p className="text-zinc-500">No changes recorded yet.</p>
+            ) : (
+              <ul className="space-y-1">
+                {p.avatarHistory.map((a) => (
+                  <li key={a.id} className="text-sm">
+                    <code>{a.avatarHash}</code>{" "}
+                    <span className="text-zinc-500">
+                      — {a.recordedAt.toLocaleString()}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+        </div>
+      </main>
+    </ViewTransition>
   );
 }

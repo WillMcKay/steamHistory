@@ -23,7 +23,7 @@ export function PlayerSearch() {
 
   return (
     <form action={action} className="flex w-full flex-col gap-2">
-      <InputGroup className="h-10 w-full rounded-full px-2">
+      <InputGroup className="h-10 w-full rounded-full px-2 ring-1 ring-zinc-300 focus-within:ring-2 focus-within:ring-zinc-400">
         <InputGroupInput
           className="peer text-base placeholder:text-foreground/40"
           name="input"
