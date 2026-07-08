@@ -1,7 +1,7 @@
 "use client";
 
 import { useFormStatus } from "react-dom";
-import Link from "next/link";
+import { signInWithSteam } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import {
   HoverCard,
@@ -73,9 +73,9 @@ export function RefreshButton({
         <RefreshFace disabled />
       </HoverCardTrigger>
       <HoverCardContent className="w-auto py-2 text-sm">
-        <Link href={`/login?redirect=/${steamId}`} className="underline">
+        <button onClick={() => signInWithSteam(`/${steamId}`)} className="underline">
           Log in
-        </Link>{" "}
+        </button>{" "}
         to refresh
       </HoverCardContent>
     </HoverCard>

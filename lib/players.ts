@@ -58,6 +58,30 @@ export async function getPlayers({
   }));
 }
 
+/** Page header data: player + vote count + tags, without history rows. */
+export function getPlayerCore(steamId: string) {
+  return prisma.player.findUnique({
+    where: { steamId },
+    include: {
+      _count: { select: { votes: true } },
+      tags: { include: { tag: true }, orderBy: { tag: { name: "asc" } } },
+    },
+  });
+}
+
+/** Full profile for the public API: recent history, votes, tags. */
+export function getPlayerWithHistory(steamId: string) {
+  return prisma.player.findUnique({
+    where: { steamId },
+    include: {
+      nameHistory: { orderBy: { recordedAt: "desc" }, take: 50 },
+      avatarHistory: { orderBy: { recordedAt: "desc" }, take: 50 },
+      _count: { select: { votes: true } },
+      tags: { include: { tag: true }, orderBy: { tag: { name: "asc" } } },
+    },
+  });
+}
+
 function nextCheck(from = Date.now()): Date {
   return new Date(from + REFRESH_INTERVAL_MS);
 }

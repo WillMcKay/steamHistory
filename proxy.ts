@@ -10,8 +10,8 @@ export function proxy(request: NextRequest) {
   if (pathname.startsWith("/settings")) {
     const sessionCookie = getSessionCookie(request);
     if (!sessionCookie) {
-      const url = new URL("/login", request.url);
-      url.searchParams.set("redirect", pathname);
+      const url = new URL("/api/auth/steam/login", request.url);
+      url.searchParams.set("callbackURL", pathname);
       return NextResponse.redirect(url);
     }
     return NextResponse.next();

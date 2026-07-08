@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { loadMorePlayers } from "@/app/players/actions";
 import { PlayerCard } from "@/components/player-card";
 import { PAGE_SIZE, type PlayerCardData } from "@/lib/players-shared";
 
@@ -24,7 +23,11 @@ export function PlayersGrid({
   const loadMore = useCallback(async () => {
     setLoading(true);
     try {
-      const next = await loadMorePlayers(players.length, tag);
+      const params = new URLSearchParams({ skip: String(players.length) });
+      if (tag) params.set("tag", tag);
+      const res = await fetch(`/api/players?${params}`);
+      // Failed page load: stop scrolling rather than retry-looping the sentinel.
+      const next: PlayerCardData[] = res.ok ? await res.json() : [];
       setPlayers((prev) => [...prev, ...next]);
       if (next.length < PAGE_SIZE) setHasMore(false);
     } finally {

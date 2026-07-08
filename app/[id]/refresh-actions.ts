@@ -16,7 +16,7 @@ export async function forceRefresh(formData: FormData) {
   if (!/^\d{17}$/.test(steamId)) redirect("/");
 
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect(`/login?redirect=/${steamId}`);
+  if (!session) redirect(`/api/auth/steam/login?callbackURL=/${steamId}`);
 
   const userId = session.user.id;
   const hourAgo = new Date(Date.now() - 60 * 60 * 1000);

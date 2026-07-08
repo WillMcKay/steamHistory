@@ -9,6 +9,12 @@ export function avatarUrlFromHash(hash: string): string {
   return `https://avatars.steamstatic.com/${hash}_full.jpg`;
 }
 
+/** History slice of GET /api/players/[id] as the client receives it (dates are ISO strings). */
+export type PlayerHistoryData = {
+  nameHistory: { personaName: string; recordedAt: string }[];
+  avatarHistory: { avatarHash: string; recordedAt: string }[];
+};
+
 /** Flat, serializable shape rendered by the player card + grid. */
 export type PlayerCardData = {
   steamId: string;

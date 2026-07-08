@@ -9,7 +9,7 @@ import { IconApplicationsOutline24 } from "nucleo-core-outline-24";
 export default async function SettingsPage() {
   const hdrs = await headers();
   const session = await auth.api.getSession({ headers: hdrs });
-  if (!session) redirect("/login?redirect=/settings");
+  if (!session) redirect("/api/auth/steam/login?callbackURL=/settings");
 
   const accounts = await auth.api.listUserAccounts({ headers: hdrs });
   const discordConnected = accounts.some((a) => a.providerId === "discord");

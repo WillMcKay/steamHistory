@@ -1,40 +1,28 @@
-import { ViewTransition } from "react";
+import { Suspense, ViewTransition } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { submitPlayer, indexPlayer, isOnForceRefreshCooldown } from "@/lib/players";
-import { avatarUrlFromHash } from "@/lib/players-shared";
+import {
+  submitPlayer,
+  indexPlayer,
+  isOnForceRefreshCooldown,
+  getPlayerCore,
+} from "@/lib/players";
 import { UpvoteButton } from "./upvote-button";
 import { RefreshButton } from "./refresh-button";
+import { HistoryCards } from "./history-cards";
+import { ProfileSkeleton } from "./loading";
 import { BackButton } from "@/components/back-button";
 import { TagChip } from "@/components/tag-chip";
 import { IconEyeOutline24, IconChevronUp2Outline24, IconCalendarOutline24 } from "nucleo-core-outline-24";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 
 const STEAMID64 = /^\d{17}$/;
 
-function playerWithHistory(steamId: string) {
-  return prisma.player.findUnique({
-    where: { steamId },
-    include: {
-      nameHistory: { orderBy: { recordedAt: "desc" }, take: 50 },
-      avatarHistory: { orderBy: { recordedAt: "desc" }, take: 50 },
-      _count: { select: { votes: true } },
-      tags: { include: { tag: true }, orderBy: { tag: { name: "asc" } } },
-    },
-  });
-}
+type Session = Awaited<ReturnType<typeof auth.api.getSession>>;
+type PlayerCore = NonNullable<Awaited<ReturnType<typeof getPlayerCore>>>;
 
 export default async function PlayerPage(props: PageProps<"/[id]">) {
   const { id } = await props.params;
@@ -42,8 +30,7 @@ export default async function PlayerPage(props: PageProps<"/[id]">) {
 
   const headerList = await headers();
   const session = await auth.api.getSession({ headers: headerList });
-  let player = await playerWithHistory(id);
-
+  const player = await getPlayerCore(id);
 
   if (player?.lastCheckedAt == null) {
     if (!session) {
@@ -55,24 +42,64 @@ export default async function PlayerPage(props: PageProps<"/[id]">) {
             This player isn&apos;t being tracked yet. Indexing fetches their
             current profile from Steam and starts recording changes.
           </p>
-          <Link
-            href={`/login?redirect=/${id}`}
+          <a
+            href={`/api/auth/steam/login?callbackURL=/${id}`}
             className="mt-6 inline-block rounded-md bg-[#1b2838] px-4 py-2 text-sm text-white"
           >
             Log in to index
-          </Link>
+          </a>
         </main>
       );
     }
 
-    await submitPlayer(id, session.user.id);
-    await indexPlayer(id);
-    player = await playerWithHistory(id);
+    // Streams: the message shows only while the Steam fetch actually runs.
+    return (
+      <Suspense fallback={<ProfileSkeleton message="Indexing player from Steam…" />}>
+        <IndexThenProfile id={id} userId={session.user.id} session={session} freshView={headerList.get("x-fresh-view") === id} />
+      </Suspense>
+    );
   }
 
-  if (!player) notFound();
+  return (
+    <ProfileView
+      id={id}
+      player={player}
+      session={session}
+      freshView={headerList.get("x-fresh-view") === id}
+    />
+  );
+}
 
-  if (headerList.get("x-fresh-view") === id) {
+async function IndexThenProfile({
+  id,
+  userId,
+  session,
+  freshView,
+}: {
+  id: string;
+  userId: string;
+  session: Session;
+  freshView: boolean;
+}) {
+  await submitPlayer(id, userId);
+  await indexPlayer(id);
+  const player = await getPlayerCore(id);
+  if (!player) notFound();
+  return <ProfileView id={id} player={player} session={session} freshView={freshView} />;
+}
+
+async function ProfileView({
+  id,
+  player,
+  session,
+  freshView,
+}: {
+  id: string;
+  player: PlayerCore;
+  session: Session;
+  freshView: boolean;
+}) {
+  if (freshView) {
     after(async () => {
       await prisma.player.update({
         where: { steamId: id },
@@ -163,52 +190,7 @@ export default async function PlayerPage(props: PageProps<"/[id]">) {
 
 
 
-        <Card className="mt-10">
-          <CardHeader>
-            <CardTitle>Name history</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {p.nameHistory.length === 0 ? (
-              <p className="text-zinc-500">No changes recorded yet.</p>
-            ) : (
-              <ul className="space-y-1">
-                {p.nameHistory.map((n) => (
-                  <li key={n.id} className="text-sm">
-                    {n.personaName}{" "}
-                    <span className="text-zinc-500">
-                      — {n.recordedAt.toLocaleString()}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="mt-8">
-          <CardHeader>
-            <CardTitle>Avatar history</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {p.avatarHistory.length === 0 ? (
-              <p className="text-zinc-500">No changes recorded yet.</p>
-            ) : (
-              <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-                {p.avatarHistory.map((a) => (
-                  <li key={a.id} title={a.recordedAt.toLocaleString()}>
-                    <Image
-                      src={avatarUrlFromHash(a.avatarHash)}
-                      alt={`Avatar from ${a.recordedAt.toLocaleDateString()}`}
-                      width={184}
-                      height={184}
-                      className="w-full rounded-md outline -outline-offset-1 outline-black/10 dark:outline-white/10"
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+        <HistoryCards steamId={id} />
         </div>
       </main>
     </ViewTransition>

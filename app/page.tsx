@@ -1,11 +1,16 @@
 import type { CSSProperties } from "react";
 import { PlayerSearch } from "../components/search-player";
+import { getHomeStats } from "../lib/stats";
 
 export const dynamic = "force-dynamic";
 
 const stagger = (i: number) => ({ "--stagger-index": i }) as CSSProperties;
 
-export default function Home() {
+const fmt = new Intl.NumberFormat("en-US");
+
+export default async function Home() {
+  const stats = await getHomeStats();
+
   return (
     <div className="flex flex-1 flex-col">
       <main className="mx-auto max-w-3xl px-6 ">
@@ -16,6 +21,12 @@ export default function Home() {
         <div className="rise-in" style={stagger(2)}>
           <PlayerSearch />
         </div>
+        {stats && (
+          <p className="rise-in mt-8 text-center text-sm text-black/50" style={stagger(3)}>
+            <span className="font-semibold text-black/80 tabular-nums">{fmt.format(stats.indexedPlayers)}</span>{" "}
+            players indexed
+          </p>
+        )}
       </main>
     </div>
   );
