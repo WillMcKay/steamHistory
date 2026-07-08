@@ -27,7 +27,7 @@ export function ProfileSkeleton({ message }: { message?: string }) {
         <Line className="h-4 w-14" />
         <Line className="h-9 w-24 rounded-4xl" />
       </div>
-      <div className="mx-auto max-w-2xl">
+      <div className="mx-auto w-2xl">
         <div className="flex items-center gap-4">
           <Line className="size-24 rounded-md" />
           <div className="space-y-2">

@@ -17,6 +17,7 @@ import { HistoryCards } from "./history-cards";
 import { ProfileSkeleton } from "./loading";
 import { BackButton } from "@/components/back-button";
 import { TagChip } from "@/components/tag-chip";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { IconEyeOutline24, IconChevronUp2Outline24, IconCalendarOutline24 } from "nucleo-core-outline-24";
 
 const STEAMID64 = /^\d{17}$/;
@@ -120,77 +121,86 @@ async function ProfileView({
   return (
     <ViewTransition enter="slide-up" default="none">
       <main className="mx-auto px-6 py-12">
-      <div className="mx-auto justify-between flex mb-6 max-w-4xl">
-        <BackButton />
+        <div className="mx-auto justify-between flex mb-6 max-w-4xl">
+          <BackButton />
 
-        <div className="flex items-center gap-2">
-          <RefreshButton
-            steamId={id}
-            loggedIn={!!session}
-            onCooldown={isOnForceRefreshCooldown(p.lastCheckedAt)}
-          />
-          <UpvoteButton steamId={id} voted={voted} loggedIn={!!session} />
-        </div>
-      </div>
-      <div className="mx-auto max-w-2xl">
-        <div className="flex items-center gap-4">
-          {p.avatarUrl && (
-            <ViewTransition name={`avatar-${id}`} share="morph">
-              <Image
-                src={p.avatarUrl}
-                alt={p.personaName ?? id}
-                width={96}
-                height={96}
-                className="rounded-md outline -outline-offset-1 outline-black/10 dark:outline-white/10"
-              />
-            </ViewTransition>
-          )}
-          <div>
-            <a href={p.profileUrl ?? ""} target="_blank" rel="noreferrer" className="text-2xl font-semibold">
-              {p.personaName ?? "Unknown"}
-            </a>
-            <div className="text-sm text-zinc-500">{id}</div>
-            {isPrivate ? (
-              <div className="text-sm text-amber-600">Private profile</div>
-            ) : (
-              <div className="text-sm text-green-600">Public profile</div>
-            )}
-            <div className="flex items-center gap-4 text-sm text-zinc-500">
-              <div className="flex items-center gap-1">
-                <IconEyeOutline24 size={12} />
-                <span className="tabular-nums">{player.viewCount}</span> views
-              </div>
-              <div className="flex items-center gap-1">
-                <IconChevronUp2Outline24 size={12} />
-                <span className="tabular-nums">{player._count.votes}</span> upvotes
-              </div>
-              <div className="flex items-center gap-1">
-                <IconCalendarOutline24 size={12} />
-                {player.createdAt.toLocaleDateString(undefined, {
-                  year: "numeric",
-                  month: "short",
-                  day: "numeric",
-                })}
-              </div>
-            </div>
-            {p.tags.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {p.tags.map((pt) => (
-                  <TagChip
-                    key={pt.tag.id}
-                    name={pt.tag.name}
-                    color={pt.tag.color}
-                    href={`/players?tag=${pt.tag.slug}`}
-                  />
-                ))}
-              </div>
-            )}
+          <div className="flex items-center gap-2">
+            <RefreshButton
+              steamId={id}
+              loggedIn={!!session}
+              onCooldown={isOnForceRefreshCooldown(p.lastCheckedAt)}
+            />
+            <UpvoteButton steamId={id} voted={voted} loggedIn={!!session} />
           </div>
         </div>
+        <div className="mx-auto w-2xl">
+          <div className="flex items-center gap-4">
+            {p.avatarUrl && (
+              <ViewTransition name={`avatar-${id}`} share="morph">
+                <Image
+                  src={p.avatarUrl}
+                  alt={p.personaName ?? id}
+                  width={96}
+                  height={96}
+                  className="rounded-md outline -outline-offset-1 outline-black/10 dark:outline-white/10"
+                />
+              </ViewTransition>
+            )}
+            <div>
+              <a href={p.profileUrl ?? ""} target="_blank" rel="noreferrer" className="text-2xl font-semibold">
+                {p.personaName ?? "Unknown"}
+              </a>
+              <div className="text-sm text-zinc-500">{id}</div>
+              {isPrivate ? (
+                <div className="text-sm text-amber-600">Private profile</div>
+              ) : (
+                <div className="text-sm text-green-600">Public profile</div>
+              )}
+              <div className="flex items-center gap-4 text-sm text-zinc-500">
+                <div className="flex items-center gap-1">
+                  <IconEyeOutline24 size={12} />
+                  <span className="tabular-nums">{player.viewCount}</span> views
+                </div>
+                <div className="flex items-center gap-1">
+                  <IconChevronUp2Outline24 size={12} />
+                  <span className="tabular-nums">{player._count.votes}</span> upvotes
+                </div>
+                <div className="flex items-center gap-1">
+                  <IconCalendarOutline24 size={12} />
+                  {player.createdAt.toLocaleDateString(undefined, {
+                    year: "numeric",
+                    month: "short",
+                    day: "numeric",
+                  })}
+                </div>
+              </div>
+              {p.tags.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {p.tags.map((pt) => (
+                    <TagChip
+                      key={pt.tag.id}
+                      name={pt.tag.name}
+                      color={pt.tag.color}
+                      href={`/players?tag=${pt.tag.slug}`}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
 
 
 
-        <HistoryCards steamId={id} />
+          <Tabs defaultValue="history" className="mt-10">
+            <TabsList>
+              <TabsTrigger value="history">Account history</TabsTrigger>
+              <TabsTrigger value="details">Account details</TabsTrigger>
+            </TabsList>
+            <TabsContent value="history">
+              <HistoryCards steamId={id} />
+            </TabsContent>
+            <TabsContent value="details" />
+          </Tabs>
         </div>
       </main>
     </ViewTransition>

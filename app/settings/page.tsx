@@ -18,7 +18,7 @@ export default async function SettingsPage() {
   const steamId = user.steamId;
 
   return (
-    <main className="mx-auto max-w-2xl px-6 py-12">
+    <main className="mx-auto w-2xl px-6 py-12">
       <h1 className="text-xl font-semibold">Settings</h1>
 
       <div className="mt-4 flex items-center gap-3">

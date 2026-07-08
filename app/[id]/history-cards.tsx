@@ -31,7 +31,7 @@ export function HistoryCards({ steamId }: { steamId: string }) {
 
   return (
     <>
-      <Card className="mt-10">
+      <Card className="mt-2">
         <CardHeader>
           <CardTitle>Name history</CardTitle>
         </CardHeader>
