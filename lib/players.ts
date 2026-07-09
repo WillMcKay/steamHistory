@@ -1,13 +1,17 @@
 import { prisma } from "./prisma";
-import { fetchSummary, fetchSummaries, type SteamSummary } from "./steam";
+import {
+  fetchSummary,
+  fetchSummaries,
+  fetchSteamLevel,
+  estimateAccountCreation,
+  type SteamSummary,
+} from "./steam";
 import { PAGE_SIZE, type PlayerCardData } from "./players-shared";
 
 export { PAGE_SIZE, type PlayerCardData };
 
 export const REFRESH_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24h rolling cycle
 
-// Minimum gap between user-triggered force refreshes of a profile. Based on
-// lastCheckedAt, so a recent cron refresh also counts as "fresh enough".
 export const FORCE_REFRESH_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 
 export function isOnForceRefreshCooldown(lastCheckedAt: Date | null): boolean {
@@ -17,8 +21,6 @@ export function isOnForceRefreshCooldown(lastCheckedAt: Date | null): boolean {
   );
 }
 
-// Claim lease: long enough to outlive a tick, short enough that a batch
-// lost to a Steam failure is retried within minutes instead of next cycle.
 export const CLAIM_LEASE_MS = 10 * 60 * 1000;
 
 export async function getPlayers({
@@ -99,7 +101,6 @@ export async function indexPlayer(steamId: string) {
   const now = new Date();
 
   if (!summary) {
-    // Private or unknown: mark checked so we don't hot-loop, retry next cycle.
     await prisma.player.update({
       where: { steamId },
       data: { lastCheckedAt: now, nextCheckAt: nextCheck(now.getTime()) },
@@ -107,7 +108,28 @@ export async function indexPlayer(steamId: string) {
     return null;
   }
 
-  return applySummary(steamId, summary, now);
+  const result = await applySummary(steamId, summary, now);
+
+  const needsEstimate =
+    summary.timeCreated == null && result.player?.accountCreatedAt == null;
+  const [level, estimate] = await Promise.all([
+    fetchSteamLevel(steamId),
+    needsEstimate ? estimateAccountCreation(steamId) : null,
+  ]);
+
+  const extras = {
+    ...(level != null
+      ? { steamLevel: level }
+      : summary.visibility !== 3
+        ? { steamLevel: null }
+        : {}),
+    ...(estimate ? { accountCreatedAt: estimate, accountAgeEstimated: true } : {}),
+  };
+  if (Object.keys(extras).length > 0) {
+    await prisma.player.update({ where: { steamId }, data: extras });
+  }
+
+  return result;
 }
 
 export async function applySummary(
@@ -117,8 +139,6 @@ export async function applySummary(
 ) {
   const existing = await prisma.player.findUnique({ where: { steamId } });
 
-  // Only record real changes: a null previous value is the first index,
-  // not a change — the current name/avatar already lives on Player.
   const nameChanged =
     existing?.personaName != null && existing.personaName !== summary.personaName;
   const avatarChanged =
@@ -133,6 +153,12 @@ export async function applySummary(
         avatarUrl: summary.avatarUrl,
         profileUrl: summary.profileUrl,
         visibility: summary.visibility,
+        ...(summary.timeCreated != null
+          ? {
+            accountCreatedAt: new Date(summary.timeCreated * 1000),
+            accountAgeEstimated: false,
+          }
+          : {}),
         lastCheckedAt: now,
         nextCheckAt: nextCheck(now.getTime()),
       },
@@ -157,8 +183,6 @@ export async function applySummary(
 }
 
 export async function claimDuePlayers(limit = 100): Promise<string[]> {
-  // Claiming only takes a short lease; the real +24h bump happens after a
-  // successful refresh, so a failed batch comes due again quickly.
   const lease = new Date(Date.now() + CLAIM_LEASE_MS);
   const rows = await prisma.$queryRaw<{ steamId: string }[]>`
     UPDATE "Player"
@@ -197,7 +221,6 @@ export async function refreshBatch(steamIds: string[]) {
     }
 
     const prev = existingById.get(id);
-    // Same rule as applySummary: first observation is not a change.
     const nameChanged =
       prev?.personaName != null && prev.personaName !== summary.personaName;
     const avatarChanged =
@@ -212,6 +235,12 @@ export async function refreshBatch(steamIds: string[]) {
           avatarUrl: summary.avatarUrl,
           profileUrl: summary.profileUrl,
           visibility: summary.visibility,
+          ...(summary.timeCreated != null
+            ? {
+              accountCreatedAt: new Date(summary.timeCreated * 1000),
+              accountAgeEstimated: false,
+            }
+            : {}),
           lastCheckedAt: now,
           nextCheckAt: nextCheck(now.getTime()),
         },

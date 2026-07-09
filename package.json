@@ -19,6 +19,7 @@
     "next": "16.2.9",
     "next-themes": "^0.4.6",
     "nucleo-core-essential-fill-24": "^1.1.5",
+    "nucleo-core-fill-24": "^1.2.0",
     "nucleo-core-outline-24": "^1.1.4",
     "pg": "^8.22.0",
     "radix-ui": "^1.6.0",

@@ -8,6 +8,7 @@ export type SteamSummary = {
   avatarUrl: string;
   profileUrl: string;
   visibility: number;
+  timeCreated: number | null;
 };
 
 type RawPlayer = {
@@ -17,6 +18,7 @@ type RawPlayer = {
   avatarfull: string;
   profileurl: string;
   communityvisibilitystate: number;
+  timecreated?: number;
 };
 
 function requireKey(): string {
@@ -56,7 +58,6 @@ export async function resolveVanity(vanity: string): Promise<string | null> {
   return response.success === 1 && response.steamid ? response.steamid : null;
 }
 
-/** Resolve arbitrary input to a SteamID64, or null if it can't be resolved. */
 export async function resolveToSteamId(input: string): Promise<string | null> {
   const parsed = parseSteamInput(input);
   if ("steamId" in parsed) return parsed.steamId;
@@ -71,13 +72,10 @@ function mapPlayer(p: RawPlayer): SteamSummary {
     avatarUrl: p.avatarfull,
     profileUrl: p.profileurl,
     visibility: p.communityvisibilitystate,
+    timeCreated: p.timecreated ?? null,
   };
 }
 
-/**
- * Fetch summaries for up to 100 SteamID64s in one request. Returns a map keyed
- * by steamId — Steam omits ids it can't return, so callers must handle misses.
- */
 export async function fetchSummaries(
   steamIds: string[],
 ): Promise<Map<string, SteamSummary>> {
@@ -98,8 +96,46 @@ export async function fetchSummaries(
   return map;
 }
 
-/** Convenience: fetch a single summary, or null if Steam returns nothing. */
 export async function fetchSummary(steamId: string): Promise<SteamSummary | null> {
   const map = await fetchSummaries([steamId]);
   return map.get(steamId) ?? null;
+}
+
+export async function fetchSteamLevel(steamId: string): Promise<number | null> {
+  const url = `${BASE}/IPlayerService/GetSteamLevel/v1/?key=${requireKey()}&steamid=${steamId}`;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const { response } = (await res.json()) as {
+      response: { player_level?: number };
+    };
+    return response.player_level ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const NEIGHBOR_SPAN = 10;
+
+export async function estimateAccountCreation(
+  steamId: string,
+): Promise<Date | null> {
+  const id = BigInt(steamId);
+  const neighbors: string[] = [];
+  for (let offset = 1; offset <= NEIGHBOR_SPAN; offset++) {
+    neighbors.push((id - BigInt(offset)).toString());
+    neighbors.push((id + BigInt(offset)).toString());
+  }
+
+  try {
+    const summaries = await fetchSummaries(neighbors);
+    const times = [...summaries.values()]
+      .map((s) => s.timeCreated)
+      .filter((t): t is number => t != null)
+      .sort((a, b) => a - b);
+    if (times.length === 0) return null;
+    return new Date(times[Math.floor(times.length / 2)] * 1000);
+  } catch {
+    return null;
+  }
 }
