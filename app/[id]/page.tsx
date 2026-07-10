@@ -16,6 +16,7 @@ import { RefreshButton } from "./refresh-button";
 import { HistoryCards } from "./history-cards";
 import { AccountAgeCard } from "./account-age-card";
 import { SteamLevelCard } from "./steam-level-card";
+import { BansCard } from "./bans-card";
 import { ProfileSkeleton } from "./loading";
 import { BackButton } from "@/components/back-button";
 import { TagChip } from "@/components/tag-chip";
@@ -208,6 +209,7 @@ async function ProfileView({
                   estimated={p.accountAgeEstimated}
                 />
                 <SteamLevelCard steamLevel={p.steamLevel} />
+                <BansCard gameBans={p.gameBans} vacBans={p.vacBans} />
               </div>
             </TabsContent>
           </Tabs>

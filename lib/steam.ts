@@ -96,11 +96,6 @@ export async function fetchSummaries(
   return map;
 }
 
-export async function fetchSummary(steamId: string): Promise<SteamSummary | null> {
-  const map = await fetchSummaries([steamId]);
-  return map.get(steamId) ?? null;
-}
-
 export async function fetchSteamLevel(steamId: string): Promise<number | null> {
   const url = `${BASE}/IPlayerService/GetSteamLevel/v1/?key=${requireKey()}&steamid=${steamId}`;
   try {
@@ -115,27 +110,64 @@ export async function fetchSteamLevel(steamId: string): Promise<number | null> {
   }
 }
 
+export type SteamBans = {
+  gameBans: number;
+  vacBans: number;
+};
+
+type RawBans = {
+  SteamId: string;
+  NumberOfGameBans: number;
+  NumberOfVACBans: number;
+};
+
+/**
+ * Fetch ban counts for up to 100 SteamID64s in one request. Ban data is
+ * public even for private profiles. Returns a map keyed by steamId.
+ */
+export async function fetchBans(
+  steamIds: string[],
+): Promise<Map<string, SteamBans>> {
+  if (steamIds.length === 0) return new Map();
+  if (steamIds.length > 100) {
+    throw new Error("GetPlayerBans accepts at most 100 ids per request");
+  }
+  const url = `${BASE}/ISteamUser/GetPlayerBans/v1/?key=${requireKey()}&steamids=${steamIds.join(
+    ",",
+  )}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`GetPlayerBans failed: ${res.status}`);
+  const { players } = (await res.json()) as { players: RawBans[] };
+  const map = new Map<string, SteamBans>();
+  for (const raw of players ?? []) {
+    map.set(raw.SteamId, {
+      gameBans: raw.NumberOfGameBans,
+      vacBans: raw.NumberOfVACBans,
+    });
+  }
+  return map;
+}
+
 const NEIGHBOR_SPAN = 10;
 
-export async function estimateAccountCreation(
-  steamId: string,
-): Promise<Date | null> {
+export function neighborIds(steamId: string): string[] {
   const id = BigInt(steamId);
   const neighbors: string[] = [];
   for (let offset = 1; offset <= NEIGHBOR_SPAN; offset++) {
     neighbors.push((id - BigInt(offset)).toString());
     neighbors.push((id + BigInt(offset)).toString());
   }
+  return neighbors;
+}
 
-  try {
-    const summaries = await fetchSummaries(neighbors);
-    const times = [...summaries.values()]
-      .map((s) => s.timeCreated)
-      .filter((t): t is number => t != null)
-      .sort((a, b) => a - b);
-    if (times.length === 0) return null;
-    return new Date(times[Math.floor(times.length / 2)] * 1000);
-  } catch {
-    return null;
-  }
+/** Median creation date across summaries, or null if none expose one. */
+export function medianCreationDate(
+  summaries: Iterable<SteamSummary>,
+): Date | null {
+  const times = [...summaries]
+    .map((s) => s.timeCreated)
+    .filter((t): t is number => t != null)
+    .sort((a, b) => a - b);
+  if (times.length === 0) return null;
+  return new Date(times[Math.floor(times.length / 2)] * 1000);
 }

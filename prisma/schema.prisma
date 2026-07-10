@@ -17,6 +17,8 @@ model Player {
   accountCreatedAt    DateTime?
   accountAgeEstimated Boolean   @default(false)
   steamLevel          Int?
+  gameBans            Int?
+  vacBans             Int?
   lastCheckedAt       DateTime?
   createdAt           DateTime  @default(now()) // first submitted/indexed
   nextCheckAt         DateTime  @default(now()) // drives the rolling scheduler

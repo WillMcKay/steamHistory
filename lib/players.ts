@@ -1,10 +1,12 @@
 import { prisma } from "./prisma";
 import {
-  fetchSummary,
   fetchSummaries,
   fetchSteamLevel,
-  estimateAccountCreation,
+  fetchBans,
+  neighborIds,
+  medianCreationDate,
   type SteamSummary,
+  type SteamBans,
 } from "./steam";
 import { PAGE_SIZE, type PlayerCardData } from "./players-shared";
 
@@ -97,7 +99,13 @@ export async function submitPlayer(steamId: string, addedByUserId: string) {
 }
 
 export async function indexPlayer(steamId: string) {
-  const summary = await fetchSummary(steamId);
+  const neighbors = neighborIds(steamId);
+  const [summaries, level, bans] = await Promise.all([
+    fetchSummaries([steamId, ...neighbors]),
+    fetchSteamLevel(steamId),
+    fetchBans([steamId]).catch(() => new Map<string, SteamBans>()),
+  ]);
+  const summary = summaries.get(steamId) ?? null;
   const now = new Date();
 
   if (!summary) {
@@ -112,10 +120,12 @@ export async function indexPlayer(steamId: string) {
 
   const needsEstimate =
     summary.timeCreated == null && result.player?.accountCreatedAt == null;
-  const [level, estimate] = await Promise.all([
-    fetchSteamLevel(steamId),
-    needsEstimate ? estimateAccountCreation(steamId) : null,
-  ]);
+  const estimate = needsEstimate
+    ? medianCreationDate(
+      neighbors.flatMap((id) => summaries.get(id) ?? []),
+    )
+    : null;
+  const ban = bans.get(steamId);
 
   const extras = {
     ...(level != null
@@ -124,6 +134,7 @@ export async function indexPlayer(steamId: string) {
         ? { steamLevel: null }
         : {}),
     ...(estimate ? { accountCreatedAt: estimate, accountAgeEstimated: true } : {}),
+    ...(ban ? { gameBans: ban.gameBans, vacBans: ban.vacBans } : {}),
   };
   if (Object.keys(extras).length > 0) {
     await prisma.player.update({ where: { steamId }, data: extras });
@@ -200,7 +211,10 @@ export async function claimDuePlayers(limit = 100): Promise<string[]> {
 }
 
 export async function refreshBatch(steamIds: string[]) {
-  const summaries = await fetchSummaries(steamIds);
+  const [summaries, bans] = await Promise.all([
+    fetchSummaries(steamIds),
+    fetchBans(steamIds).catch(() => new Map<string, SteamBans>()),
+  ]);
   const now = new Date();
 
   const existing = await prisma.player.findMany({
@@ -225,6 +239,7 @@ export async function refreshBatch(steamIds: string[]) {
       prev?.personaName != null && prev.personaName !== summary.personaName;
     const avatarChanged =
       prev?.avatarHash != null && prev.avatarHash !== summary.avatarHash;
+    const ban = bans.get(id);
 
     ops.push(
       prisma.player.update({
@@ -241,6 +256,7 @@ export async function refreshBatch(steamIds: string[]) {
               accountAgeEstimated: false,
             }
             : {}),
+          ...(ban ? { gameBans: ban.gameBans, vacBans: ban.vacBans } : {}),
           lastCheckedAt: now,
           nextCheckAt: nextCheck(now.getTime()),
         },
