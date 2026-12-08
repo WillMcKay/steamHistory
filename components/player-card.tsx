@@ -5,6 +5,7 @@ import { IconChevronUp2Outline24 } from "nucleo-core-outline-24";
 import { IconEye2Fill24 } from 'nucleo-core-essential-fill-24';
 
 import { TagChip } from "@/components/tag-chip";
+import { RustCharacter } from "@/components/rust-character";
 import type { PlayerCardData } from "@/lib/players-shared";
 
 export function PlayerCard({ player }: { player: PlayerCardData }) {
@@ -24,6 +25,11 @@ export function PlayerCard({ player }: { player: PlayerCardData }) {
           />
         </ViewTransition>
       )}
+      <RustCharacter
+        steamId={player.steamId}
+        size={40}
+        className="shrink-0 rounded outline -outline-offset-1 outline-black/10 dark:outline-white/10"
+      />
       <div className="min-w-0">
         <div className="truncate font-medium">
           {player.personaName ?? "Unknown"}
